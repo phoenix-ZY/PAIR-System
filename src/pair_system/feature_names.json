@@ -1,0 +1,132 @@
+{
+  "base": {
+    "S_NAMES": [
+      "load_fraction",
+      "store_fraction",
+      "conditional_branch_fraction",
+      "indirect_branch_fraction",
+      "call_fraction",
+      "return_fraction",
+      "vector_fraction",
+      "integer_alu_fraction",
+      "integer_mul_fraction",
+      "lea_fraction",
+      "shift_fraction",
+      "mov_family_fraction",
+      "scalar_fp_fraction",
+      "conversion_fraction",
+      "instruction_bytes_mean",
+      "branch_entropy",
+      "branch_flip_fraction",
+      "branch_taken_fraction",
+      "raw_distance_mean",
+      "unit_dependency_depth_per_instruction",
+      "external_register_input_fraction",
+      "indirect_targets_per_instruction",
+      "code_lines_per_block",
+      "code_pages_per_block"
+    ],
+    "Z_NAMES": [
+      "E1_max_class_service",
+      "E2_sum_class_service",
+      "D1_partial_weighted_dependency",
+      "D2_branch_ancestor_partial",
+      "D3_conditional_load_latency_sensitivity",
+      "F1_code_footprint_L1I",
+      "B3_one_percent_mispredict_cost",
+      "M1_hot_K8_load_service"
+    ],
+    "J_NAMES": [
+      "max_E1_D1",
+      "min_E1_D1",
+      "E1_times_D1",
+      "E1_times_D3",
+      "F1_times_B3",
+      "D3_times_M1"
+    ]
+  },
+  "address": {
+    "A_NAMES": [
+      "explicit_load_operands_per_isa",
+      "proven_same_ea_repeat_fraction",
+      "same_pc_affine_comparable_fraction",
+      "same_pc_zero_delta_fraction",
+      "same_pc_nonzero_delta_le64_fraction",
+      "same_pc_repeated_nonzero_delta_fraction",
+      "observed_load_derived_address_fraction",
+      "partial_address_load_depth_mean_cap64",
+      "load_operand_bytes_mean",
+      "unsupported_ea_fraction",
+      "rsp_rbp_base_fraction",
+      "supported_value_transforms_per_isa",
+      "opaque_gpr_writes_per_isa",
+      "concrete_ea_fraction",
+      "partial_address_load_depth_max_cap64",
+      "explicit_store_operands_per_isa"
+    ],
+    "AZ_NAMES": [
+      "address_depth_latency_sensitivity",
+      "load_derived_hot_latency_reference",
+      "constant_step_K8_service_reference",
+      "proven_repeated_ea_hot_reference"
+    ],
+    "P_NAMES": [
+      "sample_line_unique_ratio",
+      "sample_page_unique_ratio",
+      "sample_page_entropy_normalized",
+      "sample_hot_page_share",
+      "sample_line_offset_entropy_normalized",
+      "sample_page_line_offset_entropy_normalized",
+      "sample_adjacent_same_line_fraction",
+      "sample_adjacent_same_page_fraction",
+      "sample_budget_valid"
+    ]
+  },
+  "fp": {
+    "S": [
+      "reg_addsd",
+      "reg_subsd",
+      "reg_mulsd",
+      "reg_divsd",
+      "reg_addpd",
+      "reg_mulpd",
+      "mem_addsd",
+      "mem_subsd",
+      "mem_mulsd",
+      "mem_divsd",
+      "mem_addpd",
+      "mem_mulpd",
+      "movsd_reg",
+      "movsd_load",
+      "movsd_store",
+      "mov128_reg",
+      "mov128_load",
+      "mov128_store",
+      "cvtsi2sd",
+      "cvtsd2si",
+      "comisd",
+      "sse_zero",
+      "opaque_vector",
+      "memory_arithmetic_unweighted",
+      "lane_copy"
+    ],
+    "Z": [
+      "extended_service_max",
+      "extended_service_sum",
+      "fp64_service",
+      "destination_edge_partial_path",
+      "other_input_representative_path",
+      "unmeasured_input_assumption_gap",
+      "conditional_load_sensitivity",
+      "lane_unit_path",
+      "branch_prefix_partial"
+    ],
+    "Q": [
+      "combined_latency_assignable",
+      "fp64_register_measured_fraction",
+      "fp64_memory_unweighted_fraction",
+      "external_input_read_fraction",
+      "supported_vector_semantics_fraction"
+    ]
+  }
+}

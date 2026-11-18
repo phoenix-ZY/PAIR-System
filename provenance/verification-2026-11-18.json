@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-18",
+  "platform": "SPR, ordinary user, Python 3.10.12 venv; no new workload or probe measurements",
+  "feature_parity": {
+    "semantic_equal": true,
+    "windows": 92,
+    "S": 306,
+    "Z": 264
+  },
+  "prediction_parity": {
+    "folds": 14,
+    "samples": 46,
+    "prediction_max_abs_difference": 0.0,
+    "metrics": {
+      "median": 32.14584433731452,
+      "ridge_S": 35.97223981643727,
+      "mlp_S": 34.446367262738725,
+      "nearest_S": 37.37982982972371,
+      "ridge_SZ": 35.13467949518152,
+      "mlp_SZ": 35.85959158567938,
+      "ridge_SNeutral": 35.605472581028295,
+      "mlp_SNeutral": 33.46897637628656
+    }
+  },
+  "checks": {
+    "unit_contracts": 2,
+    "native_targets_built": 9,
+    "probe_families_built": 4
+  },
+  "not_validated": [
+    "fresh capture after migration",
+    "production adapter",
+    "cross-machine environment equality",
+    "candidate diagnostics as learned features"
+  ],
+  "artifact_location": "local dated maintenance log; research datasets excluded from Git"
+}

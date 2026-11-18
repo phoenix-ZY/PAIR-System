@@ -1,0 +1,10 @@
+# Measured working SPR venv, 2026-11-18. Direct requirements, not a full transitive lock.
+numpy==2.2.6
+scipy==1.15.3
+pandas==2.3.3
+scikit-learn==1.7.2
+matplotlib==3.10.8
+pytest==9.1.1
+capstone==5.0.7
+unicorn==2.1.4
+# Torch is not required by the current NumPy MLP.

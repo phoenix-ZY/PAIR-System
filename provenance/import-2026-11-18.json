@@ -1,0 +1,217 @@
+{
+  "status": "Curated import with explicit paths and run guards; all current SHA values refer to final import contents. import_sha256, when present, records the earlier adaptation stage.",
+  "files": [
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/replay_full.cpp",
+      "source_sha256": "564cd1b3e226f2a9dbee39618ae6666db63320a356dec767c0d4dcb3018c2a23",
+      "destination": "native/replay_full.cpp",
+      "import_sha256": "3dde782b59f7e03e3fcdede73213e485e657697fe29c97bda9c9e0db48fa8ff4",
+      "current_sha256": "3dde782b59f7e03e3fcdede73213e485e657697fe29c97bda9c9e0db48fa8ff4"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/address_relations_v2.hpp",
+      "source_sha256": "ec7420e7277343387cc92fd3c8ad6822bcf9bb53ceace280c350705a1bba6767",
+      "destination": "native/address_relations_v2.hpp",
+      "import_sha256": "4452006f9be49d452a5ce4114c6a90aba0212a6f9e457b3d7be4dfd4939141a0",
+      "current_sha256": "4452006f9be49d452a5ce4114c6a90aba0212a6f9e457b3d7be4dfd4939141a0"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/fp64_model.hpp",
+      "source_sha256": "3c2c9c2274df6662e6bb1440fba2c3cb5f8c231b85816aff54ec626709670acf",
+      "destination": "native/fp64_model.hpp",
+      "import_sha256": "3c2c9c2274df6662e6bb1440fba2c3cb5f8c231b85816aff54ec626709670acf",
+      "current_sha256": "3c2c9c2274df6662e6bb1440fba2c3cb5f8c231b85816aff54ec626709670acf"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/perf_dlfilter.h",
+      "source_sha256": "26377885f8327b0f4ec0fde4a79aebe460d192783e55e4bbb915d4bdd9857f46",
+      "destination": "native/perf_dlfilter.h",
+      "import_sha256": "26377885f8327b0f4ec0fde4a79aebe460d192783e55e4bbb915d4bdd9857f46",
+      "current_sha256": "26377885f8327b0f4ec0fde4a79aebe460d192783e55e4bbb915d4bdd9857f46"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/account.cpp",
+      "source_sha256": "592874c719589beb3ce0875656ce02889f8d15b6179e3b5b027ac3ac5ef1595f",
+      "destination": "native/account.cpp",
+      "import_sha256": "592874c719589beb3ce0875656ce02889f8d15b6179e3b5b027ac3ac5ef1595f",
+      "current_sha256": "592874c719589beb3ce0875656ce02889f8d15b6179e3b5b027ac3ac5ef1595f"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/export_trace.cpp",
+      "source_sha256": "25dc7ad3f6b9681098029faa29348a2872e9b0fac285ef34bf1ff11f55a09273",
+      "destination": "native/export_trace.cpp",
+      "import_sha256": "25dc7ad3f6b9681098029faa29348a2872e9b0fac285ef34bf1ff11f55a09273",
+      "current_sha256": "25dc7ad3f6b9681098029faa29348a2872e9b0fac285ef34bf1ff11f55a09273"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/collect_v5.py",
+      "source_sha256": "395b55d9730af9bb703807ea73ea73949df782e3fe44ef11d2120b357d584b8c",
+      "destination": "collection/collect_v5.py",
+      "import_sha256": "10625bad0cad3b9e7e8e28ba3be06c66971f443d73da092a92fe08d909be9659",
+      "current_sha256": "1bdcd2403d3d125a0f3141d64aac7d6858e0255c0635a555bc208cc91ba6553f"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/pmu.py",
+      "source_sha256": "6ee3ad351e874182846c959ee8f9827e7bf1e7fc5eb54f340100358783e8a0c8",
+      "destination": "collection/pmu.py",
+      "import_sha256": "0b7ad738046d33685474efd80ab10dfab68ecc1d12eec1b36c566b29870a22f6",
+      "current_sha256": "0b7ad738046d33685474efd80ab10dfab68ecc1d12eec1b36c566b29870a22f6"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/pmu_branch.c",
+      "source_sha256": "f3f4eeccc68b0f153001c41b468249f53ca4ecd18a52070cf714f8d00e622de7",
+      "destination": "collection/pmu_branch.c",
+      "import_sha256": "1272b72a37872440620cd16efe9f808ca93c8f1820550c01f63d807e46d4b501",
+      "current_sha256": "1272b72a37872440620cd16efe9f808ca93c8f1820550c01f63d807e46d4b501"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/pmu_cache.c",
+      "source_sha256": "212bb6df615816ce62f6f8f55248aaffe19deb8ccdfaf14ecb9da0c85e113a56",
+      "destination": "collection/pmu_cache.c",
+      "import_sha256": "bcd2a18581f28e155e10af2a7bc83264a38426f7c9b649be20681f5894333059",
+      "current_sha256": "bcd2a18581f28e155e10af2a7bc83264a38426f7c9b649be20681f5894333059"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/resident_capture_v3.py",
+      "source_sha256": "e91d2f25096a9bb43c45423e94ab0839c4e8f95da3db68681834f4b54b17b12f",
+      "destination": "collection/resident_capture_v3.py",
+      "import_sha256": "ac1ceabd47dcec409f0b354869cb6e6cc8e94cc8cf91b19881b077a52c5ea3d5",
+      "current_sha256": "ac1ceabd47dcec409f0b354869cb6e6cc8e94cc8cf91b19881b077a52c5ea3d5"
+    },
+    {
+      "source": "code/_local/2026-11-12_选择性存储依赖与响应耦合/dependency_model.cpp",
+      "source_sha256": "1286d457fca658149e542c2e23e256b7db77065794162d5e7547068e97239132",
+      "destination": "diagnostics/dependency_model.cpp",
+      "import_sha256": "616db32d303bff165cfa520d913d5ff6ff75a33d39b5284921a14433b7223fd6",
+      "current_sha256": "616db32d303bff165cfa520d913d5ff6ff75a33d39b5284921a14433b7223fd6"
+    },
+    {
+      "source": "code/_local/2026-11-12_选择性存储依赖与响应耦合/probe_v2.c",
+      "source_sha256": "10ce8058668bf40251386cdeaa7b3984ca12da8e3622e97c0aa12e4fe0fee469",
+      "destination": "diagnostics/probe_v2.c",
+      "import_sha256": "ecda9b520c61d1df9ce5b42cb4bb412bc5438507a60f0589d1cb0a641d1513d2",
+      "current_sha256": "ecda9b520c61d1df9ce5b42cb4bb412bc5438507a60f0589d1cb0a641d1513d2"
+    },
+    {
+      "source": "code/_local/2026-11-12_分支校准与访存参考观测/branch_audit_v3.cpp",
+      "source_sha256": "2f403d75715e8eb96538b0e442c32be91d594eb2a3d5954fa18e4cb9ad0184dd",
+      "destination": "diagnostics/branch_audit_v3.cpp",
+      "import_sha256": "eb2ae198848e9944fc34e852b4fb783fa9e184489fce0a87f13d51f7ba9222ca",
+      "current_sha256": "eb2ae198848e9944fc34e852b4fb783fa9e184489fce0a87f13d51f7ba9222ca"
+    },
+    {
+      "source": "code/_local/2026-11-12_分支校准与访存参考观测/branch_replay.cpp",
+      "source_sha256": "bbc7cfa1480db11c4847a429ca26ff45c192b4618cdd7a7cbfafe1b150904e2a",
+      "destination": "diagnostics/branch_replay.cpp",
+      "import_sha256": "66cc29ac7f9fbea6b4fdd3b1970ace6ea1b6ead3bb6ea0ac7fb96e8acaa20058",
+      "current_sha256": "66cc29ac7f9fbea6b4fdd3b1970ace6ea1b6ead3bb6ea0ac7fb96e8acaa20058"
+    },
+    {
+      "source": "code/_local/2026-11-12_分支校准与访存参考观测/memory_structure_v2.cpp",
+      "source_sha256": "71f898a7610d56a108e03f0fdfd1a181c44334b4a6cfd5aa2d771b3269c91871",
+      "destination": "diagnostics/memory_structure_v2.cpp",
+      "import_sha256": "059ac8fc2c4c90900703d34932a0dff1c18e865eeeab23c1bce7bab295ea331f",
+      "current_sha256": "059ac8fc2c4c90900703d34932a0dff1c18e865eeeab23c1bce7bab295ea331f"
+    },
+    {
+      "source": "code/_local/2026-11-12_SPR详细模拟诊断/memory_models_v2.cpp",
+      "source_sha256": "52654923bdf693fc5c29d13ee5a11ca7b676bcc7add584a11289c5ef034d8246",
+      "destination": "diagnostics/memory_models_v2.cpp",
+      "import_sha256": "52654923bdf693fc5c29d13ee5a11ca7b676bcc7add584a11289c5ef034d8246",
+      "current_sha256": "52654923bdf693fc5c29d13ee5a11ca7b676bcc7add584a11289c5ef034d8246"
+    },
+    {
+      "source": "code/_local/2026-11-12_SPR详细模拟诊断/control_models.cpp",
+      "source_sha256": "a00237651ecd62505ca421d17d1bbfd4b3dc12c7937c5851fa07c8ab60380039",
+      "destination": "diagnostics/control_models.cpp",
+      "import_sha256": "a00237651ecd62505ca421d17d1bbfd4b3dc12c7937c5851fa07c8ab60380039",
+      "current_sha256": "a00237651ecd62505ca421d17d1bbfd4b3dc12c7937c5851fa07c8ab60380039"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/models_full.py",
+      "source_sha256": "8ab78112e517b3c286629a3cacc6f301f8ebc5cf7bf0389616e8bc794cef3b9c",
+      "destination": "src/pair_system/models.py",
+      "import_sha256": "97127fe63d5224ba221640f1333886e5e91f5b79edef78a7576599b698c67eea",
+      "current_sha256": "d0c8cfd1a9d27a6d18be573855d6421d80de3198002a297949cd1826dfe1d760"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/build_full_features.py",
+      "source_sha256": "c963e823071c6c4523244ee40f204a33f5301a3794392f8a8e864eeb24e29df0",
+      "destination": "src/pair_system/features.py",
+      "import_sha256": "e5cee1641069af94520d76f7222821d5a8cc0b71198533b15651fffe9e7a48bc",
+      "current_sha256": "5af016fe7f59b109f8f99824aef5a3949669201fd785b8be413cabfc1b6d5400"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/core/generate_probes.py",
+      "source_sha256": "6f4010432c2a417578dae27ad6b7539e237881d417619dcf594140f256d7d8e8",
+      "destination": "probes/core/generate_probes.py",
+      "current_sha256": "6f4010432c2a417578dae27ad6b7539e237881d417619dcf594140f256d7d8e8"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/core/probe.c",
+      "source_sha256": "c6a188e1c9e520a582fe14a273f1918f8948636fd861014fc4be4e4d5f8a733d",
+      "destination": "probes/core/probe.c",
+      "current_sha256": "c6a188e1c9e520a582fe14a273f1918f8948636fd861014fc4be4e4d5f8a733d"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/memory/generate.py",
+      "source_sha256": "07ba952b50ff8a712a722098abf80ae27f410ee431e7fd07f3487e0057390ff8",
+      "destination": "probes/memory/generate.py",
+      "current_sha256": "07ba952b50ff8a712a722098abf80ae27f410ee431e7fd07f3487e0057390ff8"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/memory/probe.c",
+      "source_sha256": "60524abc3cc62359c499b12ddc4368b67933a7317e3473a3a42aaeae84755ff0",
+      "destination": "probes/memory/probe.c",
+      "current_sha256": "60524abc3cc62359c499b12ddc4368b67933a7317e3473a3a42aaeae84755ff0"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/fp/generate_fp64.py",
+      "source_sha256": "a102acf2b929932fb772f372356c7c188e55bf7c3a3e8c625e8d41bdf32f002b",
+      "destination": "probes/fp/generate_fp64.py",
+      "current_sha256": "a102acf2b929932fb772f372356c7c188e55bf7c3a3e8c625e8d41bdf32f002b"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/fp/probe.c",
+      "source_sha256": "c6a188e1c9e520a582fe14a273f1918f8948636fd861014fc4be4e4d5f8a733d",
+      "destination": "probes/fp/probe.c",
+      "current_sha256": "c6a188e1c9e520a582fe14a273f1918f8948636fd861014fc4be4e4d5f8a733d"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/sp/generate.py",
+      "source_sha256": "1ea0e410494fb43e5f8a38737a083f3cb0e03f26d5ee651215bfc268e5779d23",
+      "destination": "probes/sp/generate.py",
+      "current_sha256": "5e645537f64ce84d03e5a5d6969a7514e85ddcf9a79ac9781e95b74a8b2d6f4d"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/hardware/sp/probe.c",
+      "source_sha256": "c6a188e1c9e520a582fe14a273f1918f8948636fd861014fc4be4e4d5f8a733d",
+      "destination": "probes/sp/probe.c",
+      "current_sha256": "c6a188e1c9e520a582fe14a273f1918f8948636fd861014fc4be4e4d5f8a733d"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/run_hardware.py",
+      "source_sha256": "56035fdd9d8f804df3654bcb5c2472a5711c1e0c452072e12416a79f361bcb39",
+      "destination": "probes/run_hardware.py",
+      "current_sha256": "20eeb56f4555892dcffb77089f25af1726ae9f1d63b1fcb6b09c91993f9d302b"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/run_sp.py",
+      "source_sha256": "8ef919930a94b6bc043ca6a3e709b22fca76f9918f6b9579f51fafd05a989c8c",
+      "destination": "probes/run_sp.py",
+      "current_sha256": "678e31087e387f07c6c9a96bbf48bffc2c44e03fb27c90eea15ed98d13e890a0"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/build_full_banks.py",
+      "source_sha256": "2fcff1757f4f12a81777cdcacf23984fd202efaf8b213914434a2fef486e0852",
+      "destination": "probes/build_banks.py",
+      "current_sha256": "952ec3bb589dc695608e30f03a08e89163e4b2f434279939919f0783f4ec74e5"
+    },
+    {
+      "source": "code/_local/2026-11-11_SPEC扩充与完整SZ三机建模/collect_v5.py",
+      "source_sha256": "395b55d9730af9bb703807ea73ea73949df782e3fe44ef11d2120b357d584b8c",
+      "destination": "collection/runtime.py",
+      "current_sha256": "b1e05d79c5362df259140b7462d2ab9c848a06b0ff603d1d27fd6d24e55a97c0"
+    }
+  ]
+}

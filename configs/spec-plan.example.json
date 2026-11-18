@@ -1,0 +1,7 @@
+{
+  "scope": "single-thread user-mode; SPR development; debugger-controlled local ROI",
+  "capture_s": 0.01,
+  "repeats": 2,
+  "cases": [],
+  "note": "Fill with licensed local workload arguments, symbols and invocation hits. Put as plan.json in a new PAIR_RUN_DIR; binaries under portable_small/."
+}

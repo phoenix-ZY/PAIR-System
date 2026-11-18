@@ -1,0 +1,20 @@
+{
+  "active": "SPR",
+  "hosts": {
+    "SPR": {
+      "ssh_alias": "GPUA6000",
+      "python": "~/myenv10/bin/python",
+      "role": "active single-host development"
+    },
+    "ICX": {
+      "ssh_alias": "GPU3090",
+      "python": null,
+      "role": "future migration; environment acceptance pending"
+    },
+    "SKX": {
+      "ssh_alias": "SAIL-GPU2huangtianhao",
+      "python": null,
+      "role": "future migration; environment acceptance pending"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "Intel_PT_Trace_Processing": {
+    "url": "https://github.com/phoenix-ZY/Intel_PT_Trace_Processing.git",
+    "commit": "d8e44145eb6f438daf40573c02b716c95a13293c",
+    "role": "optional PT software/memory recovery backend"
+  },
+  "historical_baselines": {
+    "ArchLens": "854aeccbe298d6009e2f3bacb9909bfc7adf5dde",
+    "colocation-bench-suite": "e96c8c50482b26ac38328ac94b0973020320d5a3"
+  }
+}
