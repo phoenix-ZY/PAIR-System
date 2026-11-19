@@ -82,7 +82,9 @@ PAIR_RUN_DIR=/data/new-capture PAIR_SPEC_ROOT=/licensed/spec \
   "$PY" collection/collect_v5.py pilot
 ```
 
-It controls only the processes it starts. Debugger anchors, CPU/SMT observations and stopping/PMU plateaus are development checks, not claims of production representativeness or standard SPEC scores. Fresh collection has not been revalidated by the repository migration.
+Cycle-label runs record Intel PT with PEBS disabled by default. To collect the optional source address summary in a separate run, set `"pebs_enabled": true` in its plan. Each manifest records the mode. PT-only runs produce an empty `pebs.txt` for feature-reader compatibility.
+
+The collector controls only the processes it starts. Debugger anchors, CPU/SMT observations and stopping/PMU plateaus are development checks.
 
 `build/replay_full codes.tsv ips.bin output_prefix bank.tsv start end` replays the half-open ISA range `[start,end)` and writes block CSVs plus an account report. `native/export_trace.cpp` and `account.cpp` are perf dlfilters. AUX index integrity, loss and count alignment must be audited before accepting their output. The optional IPT recovery backend is pinned in `upstream.lock.json`; synthetic recovered addresses must not be treated as observed addresses. No live dependency on a sibling legacy checkout is required by the core build/evaluation commands.
 

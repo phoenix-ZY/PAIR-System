@@ -77,6 +77,8 @@ def inputs(root,name,d):
  return seen
 if __name__=='__main__':
  if not PLAN.get('cases'):raise ValueError('Fill plan.json with local workload cases before collection')
+ pebs_enabled=PLAN.get('pebs_enabled',False)
+ if not isinstance(pebs_enabled,bool):raise ValueError('pebs_enabled must be a JSON boolean')
  if list(P.glob('capture_v5_*.json')):raise FileExistsError('Use a new run directory')
  for bank in ['branch','cache']:
   cmd=['gcc','-O2','-shared','-fPIC',str(SOURCE/f'pmu_{bank}.c'),'-o',str(P/f'pmu_{bank}.so')];r=subprocess.run(cmd,capture_output=True,text=True);save(P/f'build_{bank}.json',{'argv':cmd,'rc':r.returncode,'stderr':r.stderr});r.check_returncode()
@@ -114,7 +116,11 @@ if __name__=='__main__':
    (d/'maps.txt').write_text(Path(f'/proc/{g.pid}/maps').read_text())
    bank='branch' if rep==0 else 'cache';row['bank']=bank
    with PersistentCounters([g.pid],P/f'pmu_{bank}.so') as pm:
-    argv=['perf','record','--no-inherit','-e','intel_pt/cyc=1/u','-e','cpu/event=0xd0,umask=0x81,period=10007/upp','-d','--per-thread','-T','--sample-cpu','--switch-events','-m','256,8192','-t',str(g.pid),'-o',str(d/'trace.data')]
+    row['pebs_enabled']=pebs_enabled
+    argv=['perf','record','--no-inherit','-e','intel_pt/cyc=1/u']
+    if pebs_enabled:
+     argv.extend(['-e','cpu/event=0xd0,umask=0x81,period=10007/upp','-d'])
+    argv.extend(['--per-thread','-T','--sample-cpu','--switch-events','-m','256,8192','-t',str(g.pid),'-o',str(d/'trace.data')])
     rec=PerfRecord(argv,d/'record',cpu=recorder);row['argv']=rec.argv
     row['A']=pm.snapshot().as_dict();row['enable']=rec.control('enable');row['B']=pm.snapshot().as_dict()
     row['resume_ns']=time.monotonic_ns();g.cmd('-exec-continue');time.sleep(PLAN['capture_s']);os.kill(g.p.pid,signal.SIGSTOP);g.suspended=True
@@ -135,8 +141,11 @@ if __name__=='__main__':
     if not row['counter_plateau']:raise RuntimeError('target executed after frozen-stop snapshot')
    row['trace_bytes']=(d/'trace.data').stat().st_size
    (d/'trace.data').chmod(0o644)
-   cmd=['perf','script','--ns','-i',str(d/'trace.data'),'--itrace=oe','-F','comm,tid,cpu,time,event,ip,addr,period,weight,data_src']
-   with (d/'pebs.txt').open('x') as fo,(d/'pebs.stderr').open('x') as fe:row['pebs_rc']=subprocess.run(cmd,stdout=fo,stderr=fe,timeout=20).returncode
+   with (d/'pebs.txt').open('x') as fo:
+    row['pebs_rc']=None
+    if pebs_enabled:
+     cmd=['perf','script','--ns','-i',str(d/'trace.data'),'--itrace=oe','-F','comm,tid,cpu,time,event,ip,addr,period,weight,data_src']
+     with (d/'pebs.stderr').open('x') as fe:row['pebs_rc']=subprocess.run(cmd,stdout=fo,stderr=fe,timeout=20).returncode
   except Exception as e:row['error']=repr(e)
   finally:
    if rec:rec.close()
