@@ -135,6 +135,18 @@ def cluster_codes(matrix, threshold):
     return representatives, assignments, distances
 
 
+def capture_age_bounds(burst, run):
+    """Use the controller's common clock; perf's decoded clock can differ."""
+    if run.get("launch_clock_ns"):
+        launch=run["launch_clock_ns"]
+        low=(burst["A"]["call_before_ns"]-launch)/1e9
+        high=(burst["D"]["call_after_ns"]-launch)/1e9
+        if low < 0 or high < low or high > run["runtime_s"]+.01:
+            raise ValueError("Invalid monotonic capture-time bracket")
+        return low,high
+    return burst["age_s"],burst["age_s"]
+
+
 def analyze(args):
     root = args.run.resolve()
     output = root / args.analysis_name
@@ -154,6 +166,7 @@ def analyze(args):
             continue
         directory = root / quality["directory"]
         maps = mappings(directory / "maps.txt")
+        age_low,age_high=capture_age_bounds(read_json(directory/"burst.json"),run)
         with (directory / "stream.windows.jsonl").open() as source:
             for ordinal, line in enumerate(source):
                 window = json.loads(line)
@@ -174,12 +187,12 @@ def analyze(args):
                     data.append(count / total)
                 indptr.append(len(data))
                 window.pop("code64")
-                age = quality["age_s"]
-                if run.get("launch_clock_ns"):
-                    age = (window["start_time"] - run["launch_clock_ns"]) / 1e9
                 window.update(id=f"{directory.name}-window-{ordinal:05d}",
-                              burst=directory.name, age_s=age,
-                              startup=age < run.get("warmup_seconds", 0),
+                              burst=directory.name, age_s=(age_low+age_high)/2,
+                              age_lower_s=age_low, age_upper_s=age_high,
+                              age_method="monotonic capture bracket; PT timestamps retained in their own clock",
+                              startup=age_low < run.get("warmup_seconds", 0),
+                              startup_boundary=age_low < run.get("warmup_seconds",0) < age_high,
                               pmu_width=max(quality["bounds"]["relative_width"].values()),
                               label_eligible=max(quality["bounds"]["relative_width"].values()) <= run.get("pmu_width_limit", float("inf")),
                               target_fraction=main, unresolved_fraction=unknown,
@@ -215,6 +228,7 @@ def analyze(args):
                   representative_policy="first-member prototypes; closest eligible post-startup member for export; TV of normalized code64",
                   label_use="cycles read only for quality checks and post-cluster reporting",
                   samples_are_independent=False, run_sha256=sha(root / "run.json"),
+                  age_method="monotonic capture bracket; conservatively exclude startup-crossing gates",
                   plugin_sha256=sha(args.plugin), source_sha256=sha(__file__))
     write_json(output / "summary.json", report)
     print(json.dumps(report), flush=True)

@@ -28,5 +28,10 @@ def main():
     report.append({'source':'collection/exec_gate.c','argv':cmd,'returncode':sp.returncode,'stderr':sp.stderr})
     (out/'build-report.json').write_text(json.dumps(report,indent=2))
     if sp.returncode:raise RuntimeError(sp.stderr)
+    cmd=['gcc','-std=c11','-O2','-Wall','-Wextra','-Werror','-shared','-fPIC',str(root/'collection/pmu_branch.c'),'-o',str(out/'pmu_branch.so')]
+    sp=subprocess.run(cmd,capture_output=True,text=True)
+    report.append({'source':'collection/pmu_branch.c','argv':cmd,'returncode':sp.returncode,'stderr':sp.stderr})
+    (out/'build-report.json').write_text(json.dumps(report,indent=2))
+    if sp.returncode:raise RuntimeError(sp.stderr)
     print(json.dumps({'built':len(report),'python':sys.executable,'capstone':capstone.__version__}))
 if __name__=='__main__':main()

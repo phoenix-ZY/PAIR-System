@@ -5,6 +5,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"collection"))
 from phase_feedback import SamplingPolicy
 from spec_collect import command_rows
 from export_representatives import temporal_representatives
+from discover_phases import capture_age_bounds
 import tempfile
 
 
@@ -72,6 +73,14 @@ class AdaptiveContracts(unittest.TestCase):
         self.assertTrue(all(not r["startup"] and r["label_eligible"] for r in selected))
         self.assertEqual([r["representative"]["id"] for r in first],
                          [r["representative"]["id"] for r in second])
+
+    def test_capture_age_uses_controller_bracket_not_perf_clock(self):
+        burst=dict(A=dict(call_before_ns=1_100_000_000),D=dict(call_after_ns=1_103_000_000),
+                   age_s=.099,perf_time_ns=64_100_000_000)
+        run=dict(launch_clock_ns=1_000_000_000,runtime_s=2.)
+        self.assertEqual(capture_age_bounds(burst,run),(.1,.103))
+        burst['D']['call_after_ns']=4_000_000_000
+        with self.assertRaises(ValueError):capture_age_bounds(burst,run)
 
 
 if __name__=="__main__":

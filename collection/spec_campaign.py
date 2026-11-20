@@ -157,7 +157,8 @@ def main():
                 raise ValueError(f"Multi-invocation adapter still required: {catalog}")
             baseline=None
             for mode in ["baseline","adaptive"]:
-                directory=args.output/f"{mode}-{name}"
+                run_name=entry.get("baseline_id",name) if mode=="baseline" else name
+                directory=args.output/f"{mode}-{run_name}"
                 result=completed(directory,catalog)
                 if result is None:
                     if args.stage=="analyze":
@@ -167,14 +168,23 @@ def main():
                              "--pmu-library",str(args.pmu_library.resolve()),"--measurement-lock",str(args.measurement_lock.resolve()),
                              "--max-seconds",str(args.max_seconds)]
                     if baseline:
-                        command += ["--expected-seconds",str(baseline["runtime_s"])]
+                        command += ["--expected-seconds",str(baseline["runtime_s"]),
+                                    "--initial-delay",str(entry.get("initial_delay",0.))]
                     run_stage(command,args.output/f"{mode}-{name}.log")
                     result=completed(directory,catalog)
                 if mode=="baseline":
                     baseline=result
                 else:
                     measured=result
-            row=dict(id=name,baseline_runtime_s=baseline["runtime_s"],capture_runtime_s=measured["runtime_s"])
+            if baseline["runtime_s"]<2 and not entry.get("baseline_id"):
+                # Feedback cannot generally arrive during a sub-second execution.
+                # Repeat the identical input at two predeclared offsets; keep them
+                # correlated and linked to the same baseline and program family.
+                for ordinal,fraction in enumerate([.25,.60],start=1):
+                    entries.append(dict(entry,id=name+f"-repeat{ordinal}",baseline_id=name,
+                                        initial_delay=baseline["runtime_s"]*fraction))
+            row=dict(id=name,baseline_id=entry.get("baseline_id",name),
+                     baseline_runtime_s=baseline["runtime_s"],capture_runtime_s=measured["runtime_s"])
             state["entries"].append(row)
             write_json(args.output/"campaign.json",state)
         if args.stage!="capture":
@@ -202,7 +212,7 @@ def main():
                             if script=="export_representatives.py":
                                 command += ["--per-group","3"]
                             run_stage(command,root/(script+".log"))
-                    row["summary"]=summarize(root,read_json(args.output/f"baseline-{name}/spec-run.json"),
+                    row["summary"]=summarize(root,read_json(args.output/f'baseline-{row["baseline_id"]}/spec-run.json'),
                                             read_json(root/"spec-run.json"))
                     write_json(args.output/"campaign.json",state)
         state["status"]="completed"

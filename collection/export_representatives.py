@@ -109,8 +109,25 @@ def main():
     np.savez_compressed(output / "labels.npz", n=np.asarray(counts), c=np.asarray(cycles),
                         block_start=np.asarray(starts), owner=np.repeat(np.arange(len(ids)), 32),
                         ids=np.asarray(ids), cluster=np.asarray([g["cluster"] for g in groups]),
+                        sample_ids=np.asarray([sha(root/"run.json")+"/"+value for value in ids]),
                         training_eligible=np.asarray([g.get("training_eligible",True) for g in groups]),
                         startup=np.asarray([g["representative"].get("startup",False) for g in groups]))
+    spec_file=root.parent/"spec-run.json"
+    spec=read_json(spec_file) if spec_file.exists() else {}
+    case=spec.get("case",{})
+    lineage=dict(program=spec.get("program"),family=spec.get("family"),size=case.get("size"),
+                 input_instance=case.get("instance"),binary_sha256=case.get("binary_sha256"),
+                 catalog_sha256=spec.get("catalog_sha256"),source_run_sha256=sha(root/"run.json"))
+    with (output/"samples.jsonl").open("w") as target:
+        for group in groups:
+            row=group["representative"]
+            sample=dict(lineage,sample_id=lineage["source_run_sha256"]+"/"+row["id"],
+                        prefix=row["id"],cluster=group["cluster"],burst=row["burst"],
+                        instructions=row["instructions"],cycles=row["cycles"],
+                        age_lower_s=row.get("age_lower_s",row["age_s"]),
+                        age_upper_s=row.get("age_upper_s",row["age_s"]),
+                        startup=row.get("startup",False),training_eligible=group.get("training_eligible",True))
+            target.write(json.dumps(sample)+"\n")
     write_json(output / "manifest.json", dict(windows=len(ids), blocks=len(counts), per_group=a.per_group,
                selection_policy="code prototype" if a.per_group==1 else "time strata within code group, distinct bursts, no CPI selection",
                source_run_sha256=sha(root / "run.json"), representatives_sha256=sha(root / a.analysis_name / "representatives.json"),

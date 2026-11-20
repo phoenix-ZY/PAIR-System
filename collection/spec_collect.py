@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 from free_running import write_json
@@ -67,6 +68,7 @@ def main():
     parser.add_argument("--cpu", type=int, default=8)
     parser.add_argument("--burst", type=float, default=.0005)
     parser.add_argument("--interval", type=float, default=.25)
+    parser.add_argument("--initial-delay", type=float, default=0.)
     parser.add_argument("--warmup-limit", type=float, default=2.)
     parser.add_argument("--warmup-fraction", type=float, default=.05)
     args = parser.parse_args()
@@ -129,14 +131,32 @@ def run(args):
                 child = subprocess.Popen(["taskset", "-c", str(args.cpu), case["binary"], *case["args"]],
                                          cwd=work, env=environment, stdin=inp, stdout=out, stderr=err,
                                          start_new_session=True)
+                timed_out=threading.Event()
+                def expire():
+                    if child.poll() is None:
+                        timed_out.set()
+                        try:os.killpg(child.pid,signal.SIGTERM)
+                        except ProcessLookupError:pass
+                        try:child.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            try:os.killpg(child.pid,signal.SIGKILL)
+                            except ProcessLookupError:pass
+                timer=threading.Timer(args.max_seconds,expire)
+                timer.daemon=True
+                timer.start()
                 try:
-                    child.wait(timeout=args.max_seconds)
-                    result["end_reason"] = "target_exit"
-                except subprocess.TimeoutExpired:
-                    os.killpg(child.pid, signal.SIGTERM)
-                    child.wait(timeout=10)
-                    result["end_reason"] = "time_limit"
+                    child.wait()
+                    result["end_reason"] = "time_limit" if timed_out.is_set() else "target_exit"
+                finally:
+                    timer.cancel()
+                    if child.poll() is None:
+                        os.killpg(child.pid,signal.SIGTERM)
+                        try:child.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            os.killpg(child.pid,signal.SIGKILL)
+                            child.wait()
             result.update(runtime_s=time.monotonic()-started, target_returncode=child.returncode)
+            result["runtime_measurement"]="event-driven waitpid; timer used only for deadline"
         else:
             if not args.build or not args.pmu_library:
                 raise ValueError("Sampling requires --build and --pmu-library")
@@ -145,6 +165,7 @@ def run(args):
                        "--build", str(args.build.resolve()), "--pmu-library", str(args.pmu_library.resolve()),
                        "--max-seconds", str(args.max_seconds), "--cpu", str(args.cpu),
                        "--burst", str(args.burst), "--interval", str(args.interval),
+                       "--initial-delay", str(args.initial_delay),
                        "--warmup-limit", str(args.warmup_limit), "--warmup-fraction", str(args.warmup_fraction)]
             if args.mode == "fixed":
                 command.append("--fixed")

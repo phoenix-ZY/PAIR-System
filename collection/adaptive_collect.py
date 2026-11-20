@@ -56,6 +56,12 @@ def collect(args):
     pending = []
     policy = SamplingPolicy(args.interval,args.burst,args.expected_seconds)
     plan["maximum_nominal_interval_s"] = policy.maximum_interval
+    plan["short_run_mode"] = bool(args.expected_seconds and args.expected_seconds < 2.)
+    if plan["short_run_mode"] and not args.fixed:
+        plan["calibration_s"]=[]
+        policy.burst=.0025
+        policy.interval=.05
+    plan["initial_delay_s"]=args.initial_delay
     rng = random.Random(args.seed)
     released_ns = None
     try:
@@ -98,7 +104,7 @@ def collect(args):
             while child.poll() is None and Path(f"/proc/{child.pid}/exe").resolve() != Path(command[0]).resolve():
                 time.sleep(.0001)
             plan["first_ready_age_s"]=(time.monotonic_ns()-released_ns)/1e9
-            next_sample=time.monotonic()
+            next_sample=time.monotonic()+args.initial_delay
             total_bytes=0
             with (root/"events.jsonl").open("w") as events:
                 while not exit_event.is_set():
@@ -139,14 +145,25 @@ def collect(args):
                     folder.mkdir()
                     status=process_status(child.pid)
                     (folder/"maps.txt").write_text(Path(f"/proc/{child.pid}/maps").read_text())
-                    duration=plan["calibration_s"][index] if index<8 and not args.fixed else policy.burst
+                    duration=plan["calibration_s"][index] if index<len(plan["calibration_s"]) and not args.fixed else policy.burst
                     try:
                         burst=capture_burst(recorder,counters,lambda:counters.snapshot().as_dict(),folder,index,duration)
                         Path(burst["file"]).rename(folder/"trace.data")
                         burst["file"]=str(folder/"trace.data")
-                        burst.update(bounds=pmu_bounds(burst),age_s=age,index=index,status_before=status,
-                                     status_after=process_status(child.pid))
-                        (folder/"maps.txt").write_text(Path(f"/proc/{child.pid}/maps").read_text())
+                        burst.update(bounds=pmu_bounds(burst),age_s=age,index=index,status_before=status)
+                        try:
+                            burst["status_after"]=process_status(child.pid)
+                            after_maps=Path(f"/proc/{child.pid}/maps").read_text()
+                            if after_maps.strip():
+                                (folder/"maps.txt").write_text(after_maps)
+                            else:
+                                burst["maps_after_unavailable"]=True
+                        except (FileNotFoundError,ProcessLookupError):
+                            if child.poll() is None:
+                                raise
+                            # The A/B/C/D gate already finished. Exit during file rotation
+                            # does not invalidate it; retain the pre-gate maps for auditing.
+                            burst["status_after"]=dict(State="exited after gate",returncode=child.returncode)
                         write_json(folder/"burst.json",burst)
                         total_bytes+=burst["bytes"]
                         row=dict(index=index,age_s=age,directory=folder.name,status="recorded",
@@ -221,6 +238,7 @@ def main():
     p.add_argument("--cpu",type=int,default=8)
     p.add_argument("--burst",type=float,default=.0005)
     p.add_argument("--interval",type=float,default=.25)
+    p.add_argument("--initial-delay",type=float,default=0.)
     p.add_argument("--seed",type=int,default=20261120)
     p.add_argument("--raw-limit-bytes",type=int,default=4*1024**3)
     p.add_argument("--warmup-limit",type=float,default=2.)
@@ -229,7 +247,7 @@ def main():
     p.add_argument("command",nargs=argparse.REMAINDER)
     a=p.parse_args()
     if (a.max_seconds<=0 or not 0<a.burst<a.interval or a.warmup_limit<0
-            or not 0<=a.warmup_fraction<=1 or a.raw_limit_bytes<=0):
+            or not 0<=a.warmup_fraction<=1 or a.raw_limit_bytes<=0 or a.initial_delay<0):
         p.error("Require positive runtime/budget, 0 < burst < interval, nonnegative startup cutoff and fraction in [0,1]")
     collect(a)
 
