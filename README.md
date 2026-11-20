@@ -65,6 +65,20 @@ The data directory contains `hardware_banks_full.json`, `work_pair_audit.json`, 
 
 ## New measurement and native interfaces
 
+The continuous-run pilot starts one single-thread process and periodically enables PT while the process executes normally. It records PMU snapshots before and after each control command. The inner and outer count differences bound the asynchronous capture interval. Source, mapping and input metadata accompany each burst. Run it with an isolated working directory and an explicit time budget:
+
+```sh
+"$PY" collection/free_running.py --cwd /data/work --output /data/new-run \
+  --pmu-library /data/pmu_branch.so --duration 60 --interval 3 --burst .0025 \
+  -- /path/to/benchmark arguments
+"$PY" collection/discover_phases.py --run /data/new-run --plugin build/stream_windows.so
+"$PY" collection/export_representatives.py --run /data/new-run --plugin build/export_ranges.so
+```
+
+The selector scans the complete trace, forms non-overlapping 32-block windows at actual cycle updates, and clusters normalized 64-byte code-region frequencies by total variation distance. The default threshold is 0.30. Each cluster retains its first member, membership and count distribution. Code offsets are normalized using executable mappings. Symbols and CPI can explain the selected groups afterward. Library-dominated windows remain eligible. Near neighbors from one execution stay in the same family-level evaluation split.
+
+Every decode checks the physical AUX records. For the observed perf file-rotation index defect, `reindex_aux.py` builds a derived index and verifies byte-for-byte preservation of the data body and all other original metadata. Original trace files and repair evidence are retained. Whole-burst PT counts must lie within the PMU bounds with a 2% tolerance, with the bounds' width reported separately. This quality check supports local cycle labels; acquisition overhead requires its own matched-run measurement. A time-limited pilot covers the observed prefix. `run.json` records early attachment gaps, exit reason and the sampling schedule.
+
 All new measurements require a fresh run directory, workload manifest and explicit protocol. Do not reuse a historical run root.
 
 ```sh
