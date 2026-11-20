@@ -14,6 +14,7 @@ def main():
     targets=[('native/replay_full.cpp','replay_full',False),('native/export_trace.cpp','export_trace.so',True),('native/account.cpp','account.so',True),('diagnostics/dependency_model.cpp','dependency_model',False),('diagnostics/branch_replay.cpp','branch_replay',False),('diagnostics/branch_audit_v3.cpp','branch_audit.so',True),('diagnostics/memory_models_v2.cpp','memory_models',False),('diagnostics/memory_structure_v2.cpp','memory_structure',False),('diagnostics/control_models.cpp','control_models.so',True)]
     targets.append(('native/stream_windows.cpp','stream_windows.so',True))
     targets.append(('native/export_ranges.cpp','export_ranges.so',True))
+    targets.append(('native/phase_preview.cpp','phase_preview.so',True))
     report=[]
     for src,name,shared in targets:
         cmd=['g++',*common,*(['-shared','-fPIC'] if shared else []),str(root/src),*link,'-o',str(out/name)]
@@ -22,6 +23,10 @@ def main():
         if r.returncode:
             (out/'build-report.json').write_text(json.dumps(report,indent=2))
             raise RuntimeError(r.stderr)
+    cmd=['gcc','-O2','-Wall','-Wextra',str(root/'collection/exec_gate.c'),'-o',str(out/'exec_gate')]
+    sp=subprocess.run(cmd,capture_output=True,text=True)
+    report.append({'source':'collection/exec_gate.c','argv':cmd,'returncode':sp.returncode,'stderr':sp.stderr})
     (out/'build-report.json').write_text(json.dumps(report,indent=2))
+    if sp.returncode:raise RuntimeError(sp.stderr)
     print(json.dumps({'built':len(report),'python':sys.executable,'capstone':capstone.__version__}))
 if __name__=='__main__':main()

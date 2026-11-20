@@ -13,6 +13,30 @@ from free_running import write_json
 from resident_capture_v3 import sha
 
 
+def temporal_representatives(groups, candidates, count):
+    """Retain code groups at separated capture times, without consulting CPI."""
+    selected = []
+    for group in groups:
+        eligible = [r for r in candidates if r["cluster"] == group["cluster"]
+                    and not r.get("startup",False) and r.get("label_eligible",True)]
+        # Keep at most one window from a single burst, even when it contains thousands.
+        by_burst = {}
+        for row in eligible:
+            previous = by_burst.get(row["burst"])
+            if previous is None or row["distance_to_representative"] < previous["distance_to_representative"]:
+                by_burst[row["burst"]] = row
+        rows = sorted(by_burst.values(), key=lambda r:r["age_s"])
+        if not rows:
+            selected.append(group)
+            continue
+        chunks = np.array_split(np.arange(len(rows)), min(count,len(rows)))
+        for chunk in chunks:
+            center = (rows[chunk[0]]["age_s"]+rows[chunk[-1]]["age_s"])/2
+            chosen = min((rows[i] for i in chunk),key=lambda r:(abs(r["age_s"]-center),r["distance_to_representative"]))
+            selected.append(dict(group,representative=chosen))
+    return selected
+
+
 def export_burst(task):
     directory, spans, plugin, cpu = task
     trace = directory / read_json(directory / "quality.json")["decode_file"]
@@ -31,11 +55,18 @@ def main():
     p.add_argument("--decode-cpu", type=int, default=32)
     p.add_argument("--analysis-name", default="analysis")
     p.add_argument("--selected-name", default="selected")
+    p.add_argument("--per-group", type=int, default=1)
     a = p.parse_args()
+    if a.per_group < 1:
+        p.error("--per-group must be positive")
     root = a.run.resolve()
     output = root / a.selected_name
     output.mkdir(exist_ok=False)
     groups = read_json(root / a.analysis_name / "representatives.json")
+    if a.per_group > 1:
+        candidates = [json.loads(line) for line in (root / a.analysis_name / "candidates.jsonl").read_text().splitlines()]
+        groups = temporal_representatives(groups,candidates,a.per_group)
+    write_json(output / "selection.json", groups)
     by_burst = defaultdict(list)
     for group in groups:
         row = group["representative"]
@@ -77,8 +108,11 @@ def main():
         ids.append(row["id"])
     np.savez_compressed(output / "labels.npz", n=np.asarray(counts), c=np.asarray(cycles),
                         block_start=np.asarray(starts), owner=np.repeat(np.arange(len(ids)), 32),
-                        ids=np.asarray(ids), cluster=np.asarray([g["cluster"] for g in groups]))
-    write_json(output / "manifest.json", dict(windows=len(ids), blocks=len(counts),
+                        ids=np.asarray(ids), cluster=np.asarray([g["cluster"] for g in groups]),
+                        training_eligible=np.asarray([g.get("training_eligible",True) for g in groups]),
+                        startup=np.asarray([g["representative"].get("startup",False) for g in groups]))
+    write_json(output / "manifest.json", dict(windows=len(ids), blocks=len(counts), per_group=a.per_group,
+               selection_policy="code prototype" if a.per_group==1 else "time strata within code group, distinct bursts, no CPI selection",
                source_run_sha256=sha(root / "run.json"), representatives_sha256=sha(root / a.analysis_name / "representatives.json"),
                files={f.name: sha(f) for f in sorted(output.iterdir()) if f.is_file()},
                plugin_sha256=sha(a.plugin), source_sha256=sha(__file__)))

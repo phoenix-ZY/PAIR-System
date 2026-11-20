@@ -17,7 +17,7 @@ The S306 baseline includes a fixed-budget **source-side PEBS address summary**. 
 
 | Directory | Purpose and status |
 |---|---|
-| `collection/` | Imported debugger-controlled SPEC ROI collector, resident perf control and PMU bindings. Intrusive development protocol; not a production collection agent. |
+| `collection/` | Whole-run adaptive PT collection, asynchronous phase previews, cycle-label validation and historical debugger-controlled ROI collectors. |
 | `native/` | Ordered trace export, cycle accounting, operand/dependency replay and S/Z block summaries. |
 | `probes/` | Fixed execution, memory, FP64 and FP32 probe generators, run protocols, and conditional response bank builder. |
 | `src/pair_system/` | Frozen feature aggregation, NumPy Ridge/MLP and program-held-out single-host evaluation. |
@@ -64,6 +64,28 @@ To rebuild features from existing replay CSV files:
 The data directory contains `hardware_banks_full.json`, `work_pair_audit.json`, `replay_data_full/<source>/<sample>/` and `<source>/aligned/<directory>/{manifest.json,pebs.txt}`. Capture paths are resolved from the supplied root, ignoring stale absolute paths in historical manifests. Current frozen replay inputs contain SPR/ICX/SKX/neutral responses; missing files are not synthesized.
 
 ## New measurement and native interfaces
+
+The full-run SPEC pilot uses the existing licensed input catalog. It runs each reference input to natural completion, verifies its official output, and retains an uninstrumented baseline. A preparation helper waits before executing the application so that PT and PMU can be attached first. The application is neither debugged nor stopped during its execution. A two-hour safety limit produces an explicit incomplete run; it is configurable.
+
+```sh
+"$PY" collection/spec_campaign.py --plan /data/pilot-plan.json \
+  --output /data/new-campaign --build /data/build --pmu-library /data/pmu_branch.so \
+  --measurement-lock /data/measurement.lock
+```
+
+The plan is a JSON list such as `[{"id":"511.povray_r","catalog":"/data/catalog/511.povray_r.json"}]`. Catalogs identify binary/input hashes, an input instance, and SPEC's prepared command and comparison files. The current wrapper accepts single-invocation catalogs. Multi-invocation entries, including x264 pass dependencies, need a separate validated adapter before expansion. It never treats one invocation's output as a completed multi-input benchmark.
+
+The campaign serializes measurements and full offline extraction through the same lock. It resumes completed stages only after checking catalog identity and output validation. An unfinished run is retained and requires a new run ID. `--stage capture` performs the matched runs; `--stage analyze` processes already completed runs. `spec_collect.py` exposes the individual baseline/adaptive/fixed run. A complete target execution still contains periodically sampled PT intervals, not a continuous trace of every instruction.
+
+During execution, each closed trace file is independently decoded by a worker using `--itrace=i1024ibxe`. The weighted 64-byte code-region histogram provides feedback, not cycle supervision. A new distribution or a return to a different known phase halves the nominal interval; three stable observations begin increasing it. The interval is bounded by 50 ms and `min(5 s, max(0.1 s, baseline_runtime/50))`, with 20% jitter. Two workers and four outstanding previews bound the queue. Rotation and queue delays can make the actual interval longer; both scheduled and observed times are retained. A raw-byte cap stops sampling while allowing the application to finish, and marks the coverage limitation.
+
+The first eight intervals calibrate requested bursts of 0.25, 0.5, 1, and 2.5 ms twice. The policy increases the burst when instruction yield is insufficient or the PT/PMU boundary bracket is too broad. Requested burst duration is the sleep inside the gate, not an exact hardware interval. Whole-burst PT instructions/cycles must pass the inner/outer PMU consistency check. Training candidates additionally require a bracket width at most 25% of its midpoint. These are research acceptance parameters, not a claim of 25% label error or negligible measurement perturbation.
+
+Startup is retained and tagged. The current default marks windows before `min(2 s, 5% of measured runtime)` and selects post-startup representatives where available. `spec_collect.py --warmup-limit` and `--warmup-fraction` change these values. This convention does not detect physically warmed caches. The summary includes alternative startup cut counts. Full `i1i` decoding constructs cycle-aligned blocks of at least 4,096 instructions, grouped into 32-block windows. The campaign exports up to three eligible representatives per code group from separated capture times; selection uses time and code distribution only. Each exported block's instructions and cycles are checked again against the original trace. `selected/labels.npz` carries window-level `startup` and `training_eligible` flags; `owner` maps each block to its window. The full candidate population remains available.
+
+Each run retains raw traces, input/binary provenance, executable maps, PMU brackets, feedback decisions, failures, official validation, and timing coverage. `summary.json` reports quality, burst calibration, startup sensitivity, code groups, exported labels, and the single-pair runtime difference. Single-pair timing is exploratory and does not estimate a stable overhead distribution. Neighboring windows remain correlated; the dataset split must keep the same program family and all its Rate/Speed/input variants together.
+
+The previous time-limited entry point remains available for diagnostic replication:
 
 The continuous-run pilot starts one single-thread process and periodically enables PT while the process executes normally. It records PMU snapshots before and after each control command. The inner and outer count differences bound the asynchronous capture interval. Source, mapping and input metadata accompany each burst. Run it with an isolated working directory and an explicit time budget:
 

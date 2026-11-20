@@ -18,35 +18,40 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
+def prepare_trace(directory):
+    raw = directory / "trace.data"
+    physical = audit(raw)
+    write_json(directory / "aux-audit.json", physical)
+    trace = raw
+    if not physical["index_exactly_matches_physical_auxtrace_order"]:
+        if not physical["physical_scan_complete"]:
+            raise ValueError("Malformed physical AUX records")
+        trace = directory / "trace.reindexed.data"
+        evidence = directory / "reindex.json"
+        if not evidence.exists():
+            write_json(evidence, reindex(raw, trace))
+        repair = read_json(evidence)
+        if repair["source_sha256_before"] != physical["file_sha256"] or sha(trace) != repair["derived_sha256"]:
+            raise ValueError("Indexed derivative provenance mismatch")
+        repaired = audit(trace)
+        if (not repaired["index_exactly_matches_physical_auxtrace_order"]
+            or repaired["raw_body_sha256"] != physical["raw_body_sha256"]):
+            raise ValueError("Indexed derivative body mismatch")
+    if (physical["record_type_counts"].get(2, 0) or physical["record_type_counts"].get(13, 0)
+        or any(flag & (1 | 2 | 8) for flag in physical["aux_flags"])):
+        raise ValueError("Lost samples, truncated/overwritten/colliding AUX data")
+    events = subprocess.check_output(["perf", "evlist", "-i", str(raw)], text=True).splitlines()
+    if set(events) != {"intel_pt/cyc=1/u", "dummy:u"}:
+        raise ValueError(f"Unexpected events: {events}")
+    return trace, physical, events
+
+
 def decode_burst(task):
     directory, plugin, cpu = task
     result = dict(directory=directory.name)
     try:
-        raw = directory / "trace.data"
-        physical = audit(raw)
-        write_json(directory / "aux-audit.json", physical)
-        trace = raw
-        if not physical["index_exactly_matches_physical_auxtrace_order"]:
-            if not physical["physical_scan_complete"]:
-                raise ValueError("Malformed physical AUX records")
-            trace = directory / "trace.reindexed.data"
-            evidence = directory / "reindex.json"
-            if not evidence.exists():
-                write_json(evidence, reindex(raw, trace))
-            repair = read_json(evidence)
-            if repair["source_sha256_before"] != physical["file_sha256"] or sha(trace) != repair["derived_sha256"]:
-                raise ValueError("Indexed derivative provenance mismatch")
-            repaired = audit(trace)
-            if (not repaired["index_exactly_matches_physical_auxtrace_order"]
-                or repaired["raw_body_sha256"] != physical["raw_body_sha256"]):
-                raise ValueError("Indexed derivative body mismatch")
+        trace, physical, events = prepare_trace(directory)
         result["decode_file"] = trace.name
-        if (physical["record_type_counts"].get(2, 0) or physical["record_type_counts"].get(13, 0)
-            or any(flag & (1 | 2 | 8) for flag in physical["aux_flags"])):
-            raise ValueError("Lost samples, truncated/overwritten/colliding AUX data")
-        events = subprocess.check_output(["perf", "evlist", "-i", str(raw)], text=True).splitlines()
-        if set(events) != {"intel_pt/cyc=1/u", "dummy:u"}:
-            raise ValueError(f"Unexpected events: {events}")
         prefix = directory / "stream"
         summary = prefix.with_suffix(".summary.json")
         if not summary.exists():
@@ -169,8 +174,14 @@ def analyze(args):
                     data.append(count / total)
                 indptr.append(len(data))
                 window.pop("code64")
+                age = quality["age_s"]
+                if run.get("launch_clock_ns"):
+                    age = (window["start_time"] - run["launch_clock_ns"]) / 1e9
                 window.update(id=f"{directory.name}-window-{ordinal:05d}",
-                              burst=directory.name, age_s=quality["age_s"],
+                              burst=directory.name, age_s=age,
+                              startup=age < run.get("warmup_seconds", 0),
+                              pmu_width=max(quality["bounds"]["relative_width"].values()),
+                              label_eligible=max(quality["bounds"]["relative_width"].values()) <= run.get("pmu_width_limit", float("inf")),
                               target_fraction=main, unresolved_fraction=unknown,
                               trace_sha256=quality["trace_sha256"])
                 candidates.append(window)
@@ -188,8 +199,11 @@ def analyze(args):
     groups = []
     for cluster, representative in enumerate(representatives):
         rows = [r for r in candidates if r["cluster"] == cluster]
+        eligible = [r for r in rows if not r["startup"] and r["label_eligible"]]
+        chosen = min(eligible, key=lambda r:r["distance_to_representative"]) if eligible else candidates[representative]
         cpi = np.array([r["cycles"] / r["instructions"] for r in rows])
-        groups.append(dict(cluster=cluster, representative=candidates[representative],
+        groups.append(dict(cluster=cluster, representative=chosen, prototype_id=candidates[representative]["id"], training_eligible=bool(eligible),
+                           startup_windows=sum(r["startup"] for r in rows), eligible_windows=len(eligible),
                            windows=len(rows), bursts=len({r["burst"] for r in rows}),
                            first_age_s=min(r["age_s"] for r in rows),
                            last_age_s=max(r["age_s"] for r in rows),
@@ -198,7 +212,7 @@ def analyze(args):
     report = dict(bursts=len(qualities), accepted_bursts=sum(r["status"] == "accepted" for r in qualities),
                   windows=len(candidates), blocks=32 * len(candidates), groups=len(groups),
                   excluded_unmapped_windows=excluded, threshold=args.threshold,
-                  representative_policy="first observed member; TV distance of normalized 64-byte code-region frequencies",
+                  representative_policy="first-member prototypes; closest eligible post-startup member for export; TV of normalized code64",
                   label_use="cycles read only for quality checks and post-cluster reporting",
                   samples_are_independent=False, run_sha256=sha(root / "run.json"),
                   plugin_sha256=sha(args.plugin), source_sha256=sha(__file__))
