@@ -119,17 +119,45 @@ def cluster_codes(matrix, threshold):
     representatives = []
     assignments = []
     distances = []
+    sparse_prototypes = []
+    max_capacity = (256 * 1024**2) // max(1, matrix.shape[1] * 8)
+    capacity = min(16, max_capacity)
+    dense = np.zeros((capacity, matrix.shape[1])) if capacity else None
+    vector = np.zeros(matrix.shape[1]) if capacity else None
     for index in range(matrix.shape[0]):
         row = matrix.getrow(index)
-        candidate_distances = [float(abs(row - matrix.getrow(rep)).sum()) / 2
-                               for rep in representatives]
-        nearest = int(np.argmin(candidate_distances)) if representatives else -1
-        if nearest == -1 or candidate_distances[nearest] > threshold:
+        if representatives:
+            if dense is None:
+                shortlist = range(len(representatives))
+            else:
+                row.sum_duplicates()
+                vector.fill(0)
+                vector[row.indices] = row.data
+                approximate = np.abs(dense[:len(representatives)] - vector).sum(axis=1) / 2
+                shortlist = np.flatnonzero(approximate <= approximate.min() + 1e-12)
+            # Refine the winner and all numerical ties with the original sparse
+            # operation, preserving distances, threshold decisions and tie order.
+            exact = [(int(k), float(abs(row - sparse_prototypes[k]).sum()) / 2) for k in shortlist]
+            nearest, distance = min(exact, key=lambda pair:pair[1])
+        else:
+            nearest, distance = -1, 0.
+        if nearest == -1 or distance > threshold:
+            if dense is not None:
+                if len(representatives) == capacity:
+                    larger = min(capacity * 2, max_capacity)
+                    if larger == capacity:
+                        dense = vector = None
+                    else:
+                        expanded = np.zeros((larger, matrix.shape[1]))
+                        expanded[:capacity] = dense
+                        dense, capacity = expanded, larger
+                if dense is not None:
+                    row.sum_duplicates()
+                    dense[len(representatives), row.indices] = row.data
             representatives.append(index)
+            sparse_prototypes.append(row)
             nearest = len(representatives) - 1
             distance = 0.
-        else:
-            distance = candidate_distances[nearest]
         assignments.append(nearest)
         distances.append(distance)
     return representatives, assignments, distances

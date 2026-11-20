@@ -6,6 +6,9 @@ from phase_feedback import SamplingPolicy
 from spec_collect import command_rows
 from export_representatives import temporal_representatives
 from discover_phases import capture_age_bounds
+from discover_phases import cluster_codes
+import numpy as np
+from scipy.sparse import csr_matrix
 import tempfile
 
 
@@ -81,6 +84,22 @@ class AdaptiveContracts(unittest.TestCase):
         self.assertEqual(capture_age_bounds(burst,run),(.1,.103))
         burst['D']['call_after_ns']=4_000_000_000
         with self.assertRaises(ValueError):capture_age_bounds(burst,run)
+
+    def test_vectorized_grouping_preserves_sparse_decisions_and_distances(self):
+        rng=np.random.default_rng(31)
+        rows=rng.random((120,70))
+        rows[rows<.8]=0
+        rows/=rows.sum(axis=1)[:,None]
+        matrix=csr_matrix(np.vstack([rows,rows[:20],rows[:20]]))
+        representatives=[];assignment=[];distances=[]
+        for i in range(matrix.shape[0]):
+            ds=[float(abs(matrix.getrow(i)-matrix.getrow(k)).sum())/2 for k in representatives]
+            k=int(np.argmin(ds)) if ds else -1
+            if k<0 or ds[k]>.3:
+                representatives.append(i);k=len(representatives)-1;distance=0.
+            else:distance=ds[k]
+            assignment.append(k);distances.append(distance)
+        self.assertEqual(cluster_codes(matrix,.3),(representatives,assignment,distances))
 
 
 if __name__=="__main__":
