@@ -13,7 +13,7 @@ import threading
 import time
 
 from free_running import pmu_bounds, process_status, write_json
-from phase_feedback import SamplingPolicy, preview_burst
+from phase_feedback import SamplingPolicy, preview_burst, budget_interval
 from resident_capture_v3 import PerfRecord, capture_burst, sha, thread_identity
 
 
@@ -34,6 +34,7 @@ def collect(args):
                 warmup_limit_s=args.warmup_limit, warmup_fraction=args.warmup_fraction,
                 pmu_width_limit=.25, max_pending=4,
                 preview_tv_threshold=.15, preview_instruction_period=1024,
+                raw_limit_bytes=args.raw_limit_bytes, min_free_bytes=args.min_free_bytes,
                 bursts=[], decisions=[], debugger=False, pebs_enabled=False)
     snapshot = root / "source"
     snapshot.mkdir()
@@ -106,6 +107,8 @@ def collect(args):
             plan["first_ready_age_s"]=(time.monotonic_ns()-released_ns)/1e9
             next_sample=time.monotonic()+args.initial_delay
             total_bytes=0
+            recent_bytes=[]
+            budget_floor=0.
             with (root/"events.jsonl").open("w") as events:
                 while not exit_event.is_set():
                     now=time.monotonic()
@@ -131,10 +134,13 @@ def collect(args):
                         events.write(json.dumps(change)+"\n")
                         events.flush()
                         if change["reason"] in ("new_code_distribution", "recurring_phase_transition") and not args.fixed:
-                            next_sample=min(next_sample,now+policy.interval)
+                            next_sample=min(next_sample,now+max(policy.interval,budget_floor))
                     pending=remaining
                     if total_bytes>=args.raw_limit_bytes:
                         plan["sampling_stopped_reason"]="raw_byte_limit"
+                    if args.min_free_bytes and shutil.disk_usage(root).free < args.min_free_bytes:
+                        plan["sampling_stopped_reason"]="free_space_reserve"
+                    if plan.get("sampling_stopped_reason"):
                         exit_event.wait(.05)
                         continue
                     if now<next_sample or len(pending)>=plan["max_pending"]:
@@ -166,8 +172,10 @@ def collect(args):
                             burst["status_after"]=dict(State="exited after gate",returncode=child.returncode)
                         write_json(folder/"burst.json",burst)
                         total_bytes+=burst["bytes"]
+                        recent_bytes=(recent_bytes+[burst["bytes"]])[-8:]
                         row=dict(index=index,age_s=age,directory=folder.name,status="recorded",
-                                 requested_s=duration,scheduled_interval_s=policy.interval,pending=len(pending))
+                                 requested_s=duration,scheduled_interval_s=policy.interval,
+                                 budget_min_interval_s=budget_floor,pending=len(pending))
                         plan["bursts"].append(row)
                         future=pool.submit(preview_burst,folder,(args.build/"phase_preview.so").resolve(),
                                            plan["worker_cpus"][index%2],command[0])
@@ -181,7 +189,9 @@ def collect(args):
                     plan["raw_bytes"]=total_bytes
                     plan["preview_pending"]=len(pending)
                     write_json(root/"run.json",plan)
-                    next_sample=time.monotonic()+policy.interval*rng.uniform(.8,1.2)
+                    budget_floor=budget_interval(sum(recent_bytes)/len(recent_bytes),total_bytes,
+                                                 args.raw_limit_bytes,args.expected_seconds,age)
+                    next_sample=time.monotonic()+max(policy.interval*rng.uniform(.8,1.2),budget_floor)
             plan.setdefault("end_reason","target_exit")
     except (FileNotFoundError, ProcessLookupError) as error:
         if child and child.poll() == 0 and released_ns:
@@ -241,13 +251,14 @@ def main():
     p.add_argument("--initial-delay",type=float,default=0.)
     p.add_argument("--seed",type=int,default=20261120)
     p.add_argument("--raw-limit-bytes",type=int,default=4*1024**3)
+    p.add_argument("--min-free-bytes",type=int,default=0)
     p.add_argument("--warmup-limit",type=float,default=2.)
     p.add_argument("--warmup-fraction",type=float,default=.05)
     p.add_argument("--fixed",action="store_true")
     p.add_argument("command",nargs=argparse.REMAINDER)
     a=p.parse_args()
     if (a.max_seconds<=0 or not 0<a.burst<a.interval or a.warmup_limit<0
-            or not 0<=a.warmup_fraction<=1 or a.raw_limit_bytes<=0 or a.initial_delay<0):
+            or not 0<=a.warmup_fraction<=1 or a.raw_limit_bytes<=0 or a.initial_delay<0 or a.min_free_bytes<0):
         p.error("Require positive runtime/budget, 0 < burst < interval, nonnegative startup cutoff and fraction in [0,1]")
     collect(a)
 

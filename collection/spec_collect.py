@@ -1,5 +1,6 @@
 """Run one catalogued SPEC input to completion and validate its official outputs."""
 import argparse
+from contextlib import nullcontext
 import fcntl
 import json
 import os
@@ -54,6 +55,15 @@ def validate(catalog, work, environment):
                 commands=result, source=str(commands), source_sha256=sha(commands))
 
 
+def runtime_environment(catalog):
+    environment = dict(os.environ, LC_ALL="C", OMP_NUM_THREADS="1", OMP_DYNAMIC="FALSE",
+                       OMP_THREAD_LIMIT="1", OMP_STACKSIZE="120M", OPENBLAS_NUM_THREADS="1",
+                       MKL_NUM_THREADS="1")
+    suite = Path(catalog["provenance"]["config"]).parents[1]
+    environment.update(SPEC=str(suite), SPECPERLLIB=str(suite/"bin/lib")+":"+str(suite/"bin"))
+    return environment
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", type=Path, required=True)
@@ -89,35 +99,44 @@ def main():
         raise SystemExit(1)
 
 
-def run(args):
+def run(args, *, prepared_work=None, defer_validation=False, lock_held=False):
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     catalog = json.loads(args.catalog.read_text())
-    if len(catalog["cases"]) != 1:
+    if len(catalog["cases"]) != 1 and prepared_work is None:
         raise ValueError("This adapter currently requires a single-invocation catalog; multi-input validation needs an explicit adapter")
+    if not 0 <= args.case < len(catalog["cases"]):
+        raise ValueError("Case index outside catalog")
     case = catalog["cases"][args.case]
-    if case.get("prerequisite"):
+    if case.get("prerequisite") and prepared_work is None:
         raise ValueError("Input requires its recorded prerequisite invocation")
     setup = Path(catalog["provenance"]["setup_commands"]).parent
     invocations = command_rows(setup / "speccmds.cmd")
     streams = invocations[args.case][1]
-    environment = dict(os.environ, LC_ALL="C", OMP_NUM_THREADS="1", OMP_DYNAMIC="FALSE",
-                       OMP_THREAD_LIMIT="1", OMP_STACKSIZE="120M", OPENBLAS_NUM_THREADS="1",
-                       MKL_NUM_THREADS="1")
-    suite = Path(catalog["provenance"]["config"]).parents[1]
-    environment.update(SPEC=str(suite), SPECPERLLIB=str(suite/"bin/lib")+":"+str(suite/"bin"))
-    result = dict(program=catalog["name"], family=catalog["family"], case=case,
+    environment = runtime_environment(catalog)
+    result = dict(program=catalog["name"], family=catalog["family"], case=case, case_index=args.case,
                   mode=args.mode, catalog_sha256=sha(args.catalog), source_sha256=sha(__file__),
                   max_seconds=args.max_seconds, cpu=args.cpu, runner_pid=os.getpid(), status="preparing")
     write_json(root / "spec-run.json", result)
     shutil.copy2(args.catalog, root / "catalog.json")
-    with args.measurement_lock.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        work = root / "work"
+    with (nullcontext() if lock_held else args.measurement_lock.open("a")) as lock:
+        if lock is not None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        work = Path(prepared_work).resolve(strict=True) if prepared_work is not None else root / "work"
         source = Path(case["inputs"])
-        shutil.copytree(source, work)
-        actual = {str(p.relative_to(work)):sha(p) for p in work.rglob("*") if p.is_file()}
-        if actual != catalog["input_sha256"][str(source)] or sha(case["binary"]) != case["binary_sha256"]:
+        if prepared_work is None:
+            shutil.copytree(source, work)
+            actual = {str(p.relative_to(work)):sha(p) for p in work.rglob("*") if p.is_file()}
+            if actual != catalog["input_sha256"][str(source)]:
+                raise ValueError("Input hash mismatch")
+        else:
+            if not defer_validation:
+                raise ValueError("Shared sequential work requires group validation")
+            # The sequence runner verifies this manifest before the first command.
+            # Later commands intentionally see outputs made by their predecessors.
+            actual = catalog["input_sha256"][str(source)]
+            result["shared_work"] = str(work)
+        if sha(case["binary"]) != case["binary_sha256"]:
             raise ValueError("Input or binary hash mismatch")
         result["input_sha256"] = actual
         result["status"] = "running"
@@ -166,6 +185,8 @@ def run(args):
                        "--max-seconds", str(args.max_seconds), "--cpu", str(args.cpu),
                        "--burst", str(args.burst), "--interval", str(args.interval),
                        "--initial-delay", str(args.initial_delay),
+                       "--raw-limit-bytes", str(getattr(args,"raw_limit_bytes",4*1024**3)),
+                       "--min-free-bytes", str(getattr(args,"min_free_bytes",0)),
                        "--warmup-limit", str(args.warmup_limit), "--warmup-fraction", str(args.warmup_fraction)]
             if args.mode == "fixed":
                 command.append("--fixed")
@@ -185,9 +206,12 @@ def run(args):
         result["status"] = "completed" if (result["target_returncode"] == 0 and result["end_reason"] == "target_exit"
                                               and result.get("collector_returncode",0) == 0) else "incomplete"
         if result["status"] == "completed":
-            result["validation"] = validate(catalog,work,environment)
-            if not result["validation"]["passed"]:
-                result["status"] = "validation_failed"
+            if defer_validation:
+                result["status"] = "executed_unvalidated"
+            else:
+                result["validation"] = validate(catalog,work,environment)
+                if not result["validation"]["passed"]:
+                    result["status"] = "validation_failed"
         write_json(root/"spec-run.json",result)
     print(json.dumps({k:result.get(k) for k in ["program","mode","status","runtime_s","validation"]}),flush=True)
     return result

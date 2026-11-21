@@ -65,6 +65,43 @@ The data directory contains `hardware_banks_full.json`, `work_pair_audit.json`, 
 
 ## New measurement and native interfaces
 
+For a complete SPEC suite, use the serial sequence adapter. The plan contains one
+entry per benchmark, and **all** invocations in each registered catalog are run:
+
+```sh
+"$PY" collection/spec_suite.py --plan /data/spec43-plan.json \
+  --output /data/new-suite --build /data/build --pmu-library /data/build/pmu_branch.so \
+  --measurement-lock /data/measurement.lock
+```
+
+`--preflight-only` checks every invocation against official runsetup and records a
+storage estimate without running a workload. `spec_sequence.py` copies a verified
+input tree separately for baseline and adaptive execution, runs the official calls
+in order, and executes the complete `compare.cmd` only after the last call. This
+preserves x264 pass-1 statistics and SPEC's overwritten-frame validation semantics.
+Every input keeps its own PT data and identity. Earlier calls remain unvalidated
+until the whole sequence passes. Generated x264 dependency files are hashed.
+
+`suite.json` records program status; `programs/<id>/<baseline|adaptive>/sequence.json`
+records individual calls; `invocations/case-XX/` contains each call's `spec-run.json`
+and, for measured calls, `capture/`. Full decode and representative export follow
+each validated program. Measurements and full decoding share the measurement lock.
+Completed stages can resume only under the same source, native, catalog, official
+command and parameter contract. Failed/partial results remain in place; failed
+programs are reported and skipped on resume, so repair attempts use fresh outputs.
+
+The suite defaults to a configurable 24-hour limit **per invocation**, 2 GiB of raw
+PT per invocation and a 100 GiB free-space reserve. Runtime limits are incomplete
+executions. A resource floor, based on baseline duration and recent trace sizes,
+can increase the sampling interval beyond the novelty policy's nominal ceiling to
+spread the remaining byte budget across the run. Actual intervals and the floor
+are recorded. A hard cap or space reserve stops sampling but lets the program exit;
+those inputs, and inputs with no eligible representatives, require follow-up and
+are not reported as fully accepted. The storage estimate includes input copies and
+three times the raw budget for indices/analysis; it is not a bound on program output.
+Automatic staggered short-input repeats remain a feature of the pilot campaign;
+the suite marks insufficient short-input yield for follow-up.
+
 The full-run SPEC pilot uses the existing licensed input catalog. It runs each reference input to natural completion, verifies its official output, and retains an uninstrumented baseline. A preparation helper waits before executing the application so that PT and PMU can be attached first. The application is neither debugged nor stopped during its execution. A two-hour safety limit produces an explicit incomplete run; it is configurable.
 
 ```sh
@@ -73,7 +110,7 @@ The full-run SPEC pilot uses the existing licensed input catalog. It runs each r
   --measurement-lock /data/measurement.lock
 ```
 
-The plan is a JSON list such as `[{"id":"511.povray_r","catalog":"/data/catalog/511.povray_r.json"}]`. Catalogs identify binary/input hashes, an input instance, and SPEC's prepared command and comparison files. The current wrapper accepts single-invocation catalogs. Multi-invocation entries, including x264 pass dependencies, need a separate validated adapter before expansion. It never treats one invocation's output as a completed multi-input benchmark.
+The plan is a JSON list such as `[{"id":"511.povray_r","catalog":"/data/catalog/511.povray_r.json"}]`. Catalogs identify binary/input hashes, an input instance, and SPEC's prepared command and comparison files. The pilot wrapper accepts single-invocation catalogs; multi-invocation entries use `spec_suite.py` above. One invocation's output is never treated as a completed multi-input benchmark.
 
 The campaign serializes measurements and full offline extraction through the same lock. It resumes completed stages only after checking catalog identity and output validation. An unfinished run is retained and requires a new run ID. `--stage capture` performs the matched runs; `--stage analyze` processes already completed runs. `spec_collect.py` exposes the individual baseline/adaptive/fixed run. A complete target execution still contains periodically sampled PT intervals, not a continuous trace of every instruction.
 

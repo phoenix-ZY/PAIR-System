@@ -6,6 +6,19 @@ from discover_phases import mappings, normalized_signature, prepare_trace, read_
 from free_running import write_json
 
 
+def budget_interval(mean_burst_bytes, used_bytes, limit_bytes, expected_seconds, age_s):
+    """Spread the remaining trace budget over the expected remaining execution.
+
+    The baseline is an estimate, so retain a tail horizon after its predicted end.
+    This is a resource floor on the novelty policy, not evidence of phase coverage.
+    """
+    if not expected_seconds or mean_burst_bytes <= 0:
+        return 0.
+    remaining = max(1, limit_bytes-used_bytes)
+    horizon = max(expected_seconds-age_s, .1*expected_seconds, 1.)
+    return mean_burst_bytes*horizon/(.8*remaining)
+
+
 def preview_burst(directory, plugin, cpu, executable):
     started = time.monotonic()
     result = dict(directory=directory.name)
