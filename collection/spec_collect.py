@@ -1,5 +1,6 @@
 """Run one catalogued SPEC input to completion and validate its official outputs."""
 import argparse
+import resource
 from contextlib import nullcontext
 import fcntl
 import json
@@ -117,6 +118,7 @@ def run(args, *, prepared_work=None, defer_validation=False, lock_held=False):
     result = dict(program=catalog["name"], family=catalog["family"], case=case, case_index=args.case,
                   mode=args.mode, catalog_sha256=sha(args.catalog), source_sha256=sha(__file__),
                   max_seconds=args.max_seconds, cpu=args.cpu, runner_pid=os.getpid(), status="preparing")
+    result["stack_limits_bytes"] = list(resource.getrlimit(resource.RLIMIT_STACK))
     write_json(root / "spec-run.json", result)
     shutil.copy2(args.catalog, root / "catalog.json")
     with (nullcontext() if lock_held else args.measurement_lock.open("a")) as lock:

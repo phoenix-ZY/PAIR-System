@@ -6,6 +6,7 @@ import multiprocessing
 import os
 from pathlib import Path
 import random
+import resource
 import shutil
 import signal
 import subprocess
@@ -14,7 +15,21 @@ import time
 
 from free_running import pmu_bounds, process_status, write_json
 from phase_feedback import SamplingPolicy, preview_burst, budget_interval
-from resident_capture_v3 import PerfRecord, capture_burst, sha, thread_identity
+from resident_capture_v3 import PerfExited, PerfRecord, capture_burst, sha, thread_identity
+
+
+def normal_exit_tail(error, child, recorder, exit_event, timeout=2.):
+    """Accept only a recorder exit followed by confirmed normal target termination.
+
+    A completed workload may reach perf before the waitpid observer is scheduled.
+    A bounded wait avoids treating that scheduling delay as a failed invocation.
+    The incomplete gate is never accepted as a measurement.
+    """
+    if not isinstance(error, PerfExited) or error.returncode != 0:
+        return False
+    if child.poll() is None:
+        exit_event.wait(timeout)
+    return child.poll() == 0 and recorder.p.poll() == 0
 
 
 def collect(args):
@@ -34,6 +49,7 @@ def collect(args):
                 warmup_limit_s=args.warmup_limit, warmup_fraction=args.warmup_fraction,
                 pmu_width_limit=.25, max_pending=4,
                 preview_tv_threshold=.15, preview_instruction_period=1024,
+                stack_limits_bytes=list(resource.getrlimit(resource.RLIMIT_STACK)),
                 raw_limit_bytes=args.raw_limit_bytes, min_free_bytes=args.min_free_bytes,
                 bursts=[], decisions=[], debugger=False, pebs_enabled=False)
     snapshot = root / "source"
@@ -181,9 +197,17 @@ def collect(args):
                                            plan["worker_cpus"][index%2],command[0])
                         pending.append((future,folder))
                     except Exception as error:
-                        write_json(folder/"failure.json",dict(error=repr(error),exit_code=child.poll()))
-                        plan["bursts"].append(dict(index=index,age_s=age,directory=folder.name,status="failed"))
-                        if exit_event.wait(.05):
+                        failure=dict(error=repr(error),exit_code=child.poll())
+                        write_json(folder/"failure.json",failure)
+                        row=dict(index=index,age_s=age,directory=folder.name,status="failed")
+                        plan["bursts"].append(row)
+                        if normal_exit_tail(error,child,recorder,exit_event):
+                            row["status"]="discarded_exit_tail"
+                            failure.update(disposition="discarded_exit_tail",target_returncode=child.returncode,
+                                           perf_returncode=recorder.p.returncode)
+                            write_json(folder/"failure.json",failure)
+                            plan["exit_tail"]=dict(directory=folder.name,**failure)
+                            plan["end_reason"]="target_exit"
                             break
                         raise
                     plan["raw_bytes"]=total_bytes

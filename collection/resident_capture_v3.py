@@ -11,6 +11,13 @@ def ns():return time.monotonic_ns()
 def save(p,v):Path(p).write_text(json.dumps(v,indent=2),encoding='utf-8')
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
+class PerfExited(RuntimeError):
+    """The recording process ended; keep its exit status distinct from I/O errors."""
+    def __init__(self, returncode, operation):
+        self.returncode = returncode
+        self.operation = operation
+        super().__init__(f'perf exited {returncode} during {operation}')
+
 class PerfRecord:
     def __init__(self,argv,prefix,cpu=45):
         self.prefix=Path(prefix);self.messages=queue.Queue();self.closed=False
@@ -36,19 +43,37 @@ class PerfRecord:
         try:self.ready=self.control('disable')
         except BaseException:self.close();raise
         self.ready_ns=ns()
+    def check_exit(self,operation,wait=False):
+        if wait and self.p.poll() is None:
+            try:self.p.wait(timeout=.25)
+            except subprocess.TimeoutExpired:pass
+        if self.p.poll() is not None:raise PerfExited(self.p.returncode,operation)
     def control(self,cmd):
-        if self.p.poll() is not None:raise RuntimeError(f'perf exited {self.p.returncode}')
+        self.check_exit(cmd)
         r={'command':cmd,'before_ns':ns()}
-        os.write(self.ctl,(cmd+'\n').encode());r['written_ns']=ns()
-        if not select.select([self.ack],[],[],5)[0]:raise RuntimeError('perf control ACK timeout '+cmd)
+        try:os.write(self.ctl,(cmd+'\n').encode())
+        except BrokenPipeError:
+            self.check_exit(cmd,wait=True)
+            raise
+        r['written_ns']=ns()
+        if not select.select([self.ack],[],[],5)[0]:
+            self.check_exit(cmd)
+            raise RuntimeError('perf control ACK timeout '+cmd)
         raw=os.read(self.ack,64);r['ack_ns']=ns();r['ack']=raw.decode(errors='replace')
-        if raw.strip(b'\0\r\n')!=b'ack':raise RuntimeError('Unexpected ACK '+repr(raw))
+        if raw.strip(b'\0\r\n')!=b'ack':
+            self.check_exit(cmd,wait=not raw)
+            raise RuntimeError('Unexpected ACK '+repr(raw))
         return r
     def rotate(self):
         # Caller has already disabled PT and read PMU outer boundary D.
-        r={'signal_before_ns':ns()};self.p.send_signal(signal.SIGUSR2);deadline=time.monotonic()+12
+        r={'signal_before_ns':ns()}
+        try:self.p.send_signal(signal.SIGUSR2)
+        except ProcessLookupError:
+            self.check_exit('rotate',wait=True)
+            raise
+        deadline=time.monotonic()+12
         while time.monotonic()<deadline:
-            if self.p.poll() is not None:raise RuntimeError('perf exited before rotation')
+            self.check_exit('rotate')
             try:item=self.messages.get(timeout=min(.2,max(0,deadline-time.monotonic())))
             except queue.Empty:continue
             line=item['line'].strip()
