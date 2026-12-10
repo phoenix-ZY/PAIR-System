@@ -25,6 +25,7 @@ The S306 baseline includes a fixed-budget **source-side PEBS address summary**. 
 | `schemas/` | Versioned feature names, channels and formula descriptions. |
 | `environments/` | Measured SPR direct requirements and a three-host migration template. No credentials or IP addresses. |
 | `provenance/` | Original local source names and hashes. Experimental data remain outside Git. |
+| `tiered_transport/` | Zero-fitting tiered on-demand cross-machine performance projection (5-axis v2 probes, 4-Pass zero-multiplexing PMU + Dual-PEBS + causal Short PT, DCPerf 6/6 + Agent 54-transfer reference results, and unseen-host blind predictor). |
 
 ## Python environment
 
